@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Builds CamCheck.app next to this script.
+# Builds camera-check.app next to this script.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="CamCheck.app"
+APP="camera-check.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp Info.plist "$APP/Contents/Info.plist"
-swiftc -O main.swift -o "$APP/Contents/MacOS/CamCheck" -framework AppKit -framework AVFoundation
+swiftc -O main.swift -o "$APP/Contents/MacOS/camera-check" -framework AppKit -framework AVFoundation
 codesign --force --sign - "$APP"
 echo "Built $PWD/$APP"

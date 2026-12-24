@@ -1,13 +1,13 @@
 #!/bin/zsh
-# Removes CamCheck from /Applications and stops it opening at login.
+# Removes camera-check from /Applications and stops it opening at login.
 set -euo pipefail
 
-LABEL="local.camcheck"
-DEST="/Applications/CamCheck.app"
+LABEL="local.camera-check"
+DEST="/Applications/camera-check.app"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-pkill -x CamCheck 2>/dev/null || true
+pkill -x camera-check 2>/dev/null || true
 rm -f "$PLIST"
 rm -rf "$DEST"
 

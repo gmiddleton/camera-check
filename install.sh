@@ -1,11 +1,11 @@
 #!/bin/zsh
-# Builds CamCheck, copies it to /Applications, and sets it to open at login.
+# Builds camera-check, copies it to /Applications, and sets it to open at login.
 # Safe to run again to update an existing install.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-LABEL="local.camcheck"
-DEST="/Applications/CamCheck.app"
+LABEL="local.camera-check"
+DEST="/Applications/camera-check.app"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 DOMAIN="gui/$(id -u)"
 
@@ -13,10 +13,10 @@ DOMAIN="gui/$(id -u)"
 
 # Stop a running copy and any earlier login entry before replacing them.
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-pkill -x CamCheck 2>/dev/null || true
+pkill -x camera-check 2>/dev/null || true
 
 rm -rf "$DEST"
-ditto CamCheck.app "$DEST"
+ditto camera-check.app "$DEST"
 
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST" <<EOF

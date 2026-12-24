@@ -5,7 +5,7 @@ import AVFoundation
 
 final class CameraController {
     let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "camcheck.session")
+    private let queue = DispatchQueue(label: "camera-check.session")
     private var currentInput: AVCaptureDeviceInput?
     private static let defaultsKey = "cameraID"
 
@@ -230,7 +230,7 @@ final class CamViewController: NSViewController {
             message.isHidden = true
             selectInPicker(camera.currentID)
         case .denied:
-            show("Camera access is off for CamCheck.\nTurn it on in System Settings → Privacy & Security → Camera.")
+            show("Camera access is off for camera-check.\nTurn it on in System Settings → Privacy & Security → Camera.")
         case .noCamera:
             show(picker.isEnabled ? "That camera isn't available." : "No camera found.")
             selectInPicker(camera.currentID)
@@ -279,8 +279,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "web.camera", accessibilityDescription: "CamCheck")
-                ?? NSImage(systemSymbolName: "video", accessibilityDescription: "CamCheck")
+            let image = NSImage(systemSymbolName: "web.camera", accessibilityDescription: "camera-check")
+                ?? NSImage(systemSymbolName: "video", accessibilityDescription: "camera-check")
             image?.isTemplate = true
             button.image = image
             button.target = self
