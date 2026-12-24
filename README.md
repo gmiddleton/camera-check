@@ -5,6 +5,7 @@ A tiny macOS menu bar app that shows a mirrored webcam preview, for checking how
 - Click the webcam icon in the menu bar to open the preview.
 - Click anywhere else to close it. The camera only runs while the preview is open.
 - The image is mirrored, the way meeting apps show you to yourself.
+- Pick a camera from the dropdown under the preview (built-in, external, or iPhone via Continuity Camera). The choice is remembered.
 
 ## Build
 

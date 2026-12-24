@@ -6,43 +6,62 @@ import AVFoundation
 final class CameraController {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "camcheck.session")
-    private var configured = false
-    private(set) var deviceName = ""
+    private var currentInput: AVCaptureDeviceInput?
+    private static let defaultsKey = "cameraID"
 
     enum StartResult { case running, denied, noCamera }
 
+    /// The camera currently feeding the preview, if any.
+    private(set) var currentID: String?
+
+    /// Every connected camera: built-in, external (USB etc.) and iPhone via Continuity Camera.
+    static func devices() -> [AVCaptureDevice] {
+        var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera]
+        if #available(macOS 14.0, *) {
+            types += [.external, .continuityCamera]
+        } else {
+            types.append(.externalUnknown)
+        }
+        return AVCaptureDevice.DiscoverySession(
+            deviceTypes: types, mediaType: .video, position: .unspecified
+        ).devices
+    }
+
+    /// The remembered camera if it is still connected, otherwise the system default.
+    static func preferredDevice() -> AVCaptureDevice? {
+        let all = devices()
+        if let saved = UserDefaults.standard.string(forKey: defaultsKey),
+           let match = all.first(where: { $0.uniqueID == saved }) {
+            return match
+        }
+        return AVCaptureDevice.default(for: .video) ?? all.first
+    }
+
     func start(completion: @escaping (StartResult) -> Void) {
-        let finish: (StartResult) -> Void = { r in DispatchQueue.main.async { completion(r) } }
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            run(finish)
-        case .notDetermined:
-            AVCaptureDevice.requestAccess(for: .video) { ok in
-                if ok { self.run(finish) } else { finish(.denied) }
+        authorize(completion) { finish in
+            // Keep the camera already in use unless it has been unplugged.
+            if let current = self.currentInput?.device, current.isConnected {
+                self.ensureRunning()
+                finish(.running)
+            } else if let device = Self.preferredDevice(), self.use(device) {
+                self.ensureRunning()
+                finish(.running)
+            } else {
+                finish(.noCamera)
             }
-        default:
-            finish(.denied)
         }
     }
 
-    private func run(_ finish: @escaping (StartResult) -> Void) {
-        queue.async {
-            if !self.configured {
-                guard let device = AVCaptureDevice.default(for: .video),
-                      let input = try? AVCaptureDeviceInput(device: device),
-                      self.session.canAddInput(input) else {
-                    finish(.noCamera)
-                    return
-                }
-                self.session.beginConfiguration()
-                self.session.sessionPreset = .high
-                self.session.addInput(input)
-                self.session.commitConfiguration()
-                self.deviceName = device.localizedName
-                self.configured = true
+    /// Switch to the camera with this ID and remember it for next time.
+    func select(id: String, completion: @escaping (StartResult) -> Void) {
+        UserDefaults.standard.set(id, forKey: Self.defaultsKey)
+        authorize(completion) { finish in
+            if let device = Self.devices().first(where: { $0.uniqueID == id }), self.use(device) {
+                self.ensureRunning()
+                finish(.running)
+            } else {
+                finish(.noCamera)
             }
-            if !self.session.isRunning { self.session.startRunning() }
-            finish(.running)
         }
     }
 
@@ -50,6 +69,47 @@ final class CameraController {
         queue.async {
             if self.session.isRunning { self.session.stopRunning() }
         }
+    }
+
+    // Checks camera permission, then runs `work` on the session queue.
+    private func authorize(_ completion: @escaping (StartResult) -> Void,
+                           then work: @escaping (@escaping (StartResult) -> Void) -> Void) {
+        let finish: (StartResult) -> Void = { r in DispatchQueue.main.async { completion(r) } }
+        let go = { self.queue.async { work(finish) } }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            go()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { ok in
+                if ok { go() } else { finish(.denied) }
+            }
+        default:
+            finish(.denied)
+        }
+    }
+
+    // Session queue only. Makes `device` the session's single input.
+    private func use(_ device: AVCaptureDevice) -> Bool {
+        if currentInput?.device.uniqueID == device.uniqueID { return true }
+        guard let input = try? AVCaptureDeviceInput(device: device) else { return false }
+
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.sessionPreset = .high
+        let old = currentInput
+        if let old { session.removeInput(old) }
+        guard session.canAddInput(input) else {
+            if let old, session.canAddInput(old) { session.addInput(old) }
+            return false
+        }
+        session.addInput(input)
+        currentInput = input
+        currentID = device.uniqueID
+        return true
+    }
+
+    private func ensureRunning() {
+        if !session.isRunning { session.startRunning() }
     }
 }
 
@@ -90,7 +150,7 @@ final class PreviewView: NSView {
 final class CamViewController: NSViewController {
     let camera: CameraController
     private var preview: PreviewView!
-    private let status = NSTextField(labelWithString: "")
+    private let picker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let message = NSTextField(wrappingLabelWithString: "")
 
     init(camera: CameraController) {
@@ -113,11 +173,13 @@ final class CamViewController: NSViewController {
         message.isHidden = true
         root.addSubview(message)
 
-        status.font = .systemFont(ofSize: 11)
-        status.textColor = .secondaryLabelColor
-        status.lineBreakMode = .byTruncatingTail
-        status.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(status)
+        picker.controlSize = .small
+        picker.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        picker.target = self
+        picker.action = #selector(pickerChanged)
+        picker.setAccessibilityLabel("Camera")
+        picker.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(picker)
 
         let quit = NSButton(title: "Quit", target: NSApp, action: #selector(NSApplication.terminate(_:)))
         quit.bezelStyle = .rounded
@@ -135,9 +197,10 @@ final class CamViewController: NSViewController {
             message.centerYAnchor.constraint(equalTo: preview.centerYAnchor),
             message.widthAnchor.constraint(lessThanOrEqualToConstant: 400),
 
-            status.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
-            status.centerYAnchor.constraint(equalTo: quit.centerYAnchor),
-            status.trailingAnchor.constraint(lessThanOrEqualTo: quit.leadingAnchor, constant: -8),
+            picker.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
+            picker.centerYAnchor.constraint(equalTo: quit.centerYAnchor),
+            picker.trailingAnchor.constraint(lessThanOrEqualTo: quit.leadingAnchor, constant: -8),
+            picker.widthAnchor.constraint(lessThanOrEqualToConstant: 320),
 
             quit.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
             quit.topAnchor.constraint(equalTo: preview.bottomAnchor, constant: 7),
@@ -147,27 +210,62 @@ final class CamViewController: NSViewController {
     }
 
     func begin() {
-        status.stringValue = "Starting camera…"
         message.isHidden = true
-        camera.start { [weak self] result in
-            guard let self else { return }
-            switch result {
-            case .running:
-                self.preview.applyMirroring()
-                self.status.stringValue = self.camera.deviceName
-            case .denied:
-                self.status.stringValue = "No camera access"
-                self.message.stringValue = "Camera access is off for CamCheck.\nTurn it on in System Settings → Privacy & Security → Camera."
-                self.message.isHidden = false
-            case .noCamera:
-                self.status.stringValue = "No camera found"
-                self.message.stringValue = "No camera found."
-                self.message.isHidden = false
-            }
-        }
+        reloadPicker(selecting: camera.currentID ?? CameraController.preferredDevice()?.uniqueID)
+        camera.start { [weak self] in self?.handle($0) }
     }
 
     func end() { camera.stop() }
+
+    @objc private func pickerChanged() {
+        guard let id = picker.selectedItem?.representedObject as? String else { return }
+        message.isHidden = true
+        camera.select(id: id) { [weak self] in self?.handle($0) }
+    }
+
+    private func handle(_ result: CameraController.StartResult) {
+        switch result {
+        case .running:
+            preview.applyMirroring()
+            message.isHidden = true
+            selectInPicker(camera.currentID)
+        case .denied:
+            show("Camera access is off for CamCheck.\nTurn it on in System Settings → Privacy & Security → Camera.")
+        case .noCamera:
+            show(picker.isEnabled ? "That camera isn't available." : "No camera found.")
+            selectInPicker(camera.currentID)
+        }
+    }
+
+    private func show(_ text: String) {
+        message.stringValue = text
+        message.isHidden = false
+    }
+
+    // Rebuilt every time the preview opens, so newly plugged-in cameras appear.
+    private func reloadPicker(selecting id: String?) {
+        let menu = NSMenu()
+        for device in CameraController.devices() {
+            let item = NSMenuItem(title: device.localizedName, action: nil, keyEquivalent: "")
+            item.representedObject = device.uniqueID
+            menu.addItem(item)
+        }
+        if menu.items.isEmpty {
+            menu.addItem(NSMenuItem(title: "No camera", action: nil, keyEquivalent: ""))
+            picker.isEnabled = false
+        } else {
+            picker.isEnabled = true
+        }
+        picker.menu = menu
+        selectInPicker(id)
+    }
+
+    private func selectInPicker(_ id: String?) {
+        guard let id,
+              let index = picker.itemArray.firstIndex(where: { ($0.representedObject as? String) == id })
+        else { return }
+        picker.selectItem(at: index)
+    }
 }
 
 // MARK: - App
