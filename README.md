@@ -1,5 +1,7 @@
 # CamCheck
 
+[![Build](https://github.com/gmiddleton/camera-check/actions/workflows/build.yml/badge.svg)](https://github.com/gmiddleton/camera-check/actions/workflows/build.yml)
+
 A tiny macOS menu bar app that shows a mirrored webcam preview, for checking how you look before a video meeting.
 
 - Click the webcam icon in the menu bar to open the preview.

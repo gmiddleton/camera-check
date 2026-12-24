@@ -1,0 +1,25 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check script syntax
+        run: zsh -n build.sh && zsh -n install.sh && zsh -n uninstall.sh
+      - name: Validate Info.plist
+        run: plutil -lint Info.plist
+      - name: Build app
+        run: ./build.sh
+      - name: Verify bundle and signature
+        run: |
+          test -x CamCheck.app/Contents/MacOS/CamCheck
+          codesign --verify --verbose CamCheck.app
