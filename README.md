@@ -1,4 +1,4 @@
-# CamCheck
+# camera-check
 
 [![Build](https://github.com/gmiddleton/camera-check/actions/workflows/build.yml/badge.svg)](https://github.com/gmiddleton/camera-check/actions/workflows/build.yml)
 
@@ -17,12 +17,12 @@ Requires macOS 13 or later and the Xcode command line tools.
 ./build.sh
 ```
 
-This produces `CamCheck.app` next to the script, ad-hoc signed.
+This produces `camera-check.app` next to the script, ad-hoc signed.
 
 ## Run
 
 ```bash
-open CamCheck.app
+open camera-check.app
 ```
 
 The first time you open the preview, macOS asks for camera access.
@@ -35,7 +35,7 @@ To keep it in the menu bar permanently:
 ./install.sh
 ```
 
-This builds the app, copies it to `/Applications/CamCheck.app`, and adds a login entry at `~/Library/LaunchAgents/local.camcheck.plist` so it opens every time you log in. It also starts the app straight away. Run it again to update after changing the source; macOS may then ask for camera access again, because each build is signed afresh.
+This builds the app, copies it to `/Applications/camera-check.app`, and adds a login entry at `~/Library/LaunchAgents/local.camera-check.plist` so it opens every time you log in. It also starts the app straight away. Run it again to update after changing the source; macOS may then ask for camera access again, because each build is signed afresh.
 
 To remove the app and its login entry:
 
