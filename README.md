@@ -50,3 +50,7 @@ To remove the app and its login entry:
 - `build.sh`: compiles, bundles and signs the app.
 - `install.sh`: builds, installs to `/Applications`, and sets the app to open at login.
 - `uninstall.sh`: removes the installed app and its login entry.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
