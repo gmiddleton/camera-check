@@ -24,8 +24,26 @@ open CamCheck.app
 
 The first time you open the preview, macOS asks for camera access.
 
+## Install
+
+To keep it in the menu bar permanently:
+
+```bash
+./install.sh
+```
+
+This builds the app, copies it to `/Applications/CamCheck.app`, and adds a login entry at `~/Library/LaunchAgents/local.camcheck.plist` so it opens every time you log in. It also starts the app straight away. Run it again to update after changing the source; macOS may then ask for camera access again, because each build is signed afresh.
+
+To remove the app and its login entry:
+
+```bash
+./uninstall.sh
+```
+
 ## Files
 
 - `main.swift`: the whole app (AppKit status item, popover, AVFoundation capture).
 - `Info.plist`: bundle settings, including the camera usage description and menu-bar-only mode.
 - `build.sh`: compiles, bundles and signs the app.
+- `install.sh`: builds, installs to `/Applications`, and sets the app to open at login.
+- `uninstall.sh`: removes the installed app and its login entry.
