@@ -181,12 +181,6 @@ final class CamViewController: NSViewController {
         picker.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(picker)
 
-        let quit = NSButton(title: "Quit", target: NSApp, action: #selector(NSApplication.terminate(_:)))
-        quit.bezelStyle = .rounded
-        quit.controlSize = .small
-        quit.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(quit)
-
         NSLayoutConstraint.activate([
             preview.topAnchor.constraint(equalTo: root.topAnchor),
             preview.leadingAnchor.constraint(equalTo: root.leadingAnchor),
@@ -198,12 +192,9 @@ final class CamViewController: NSViewController {
             message.widthAnchor.constraint(lessThanOrEqualToConstant: 400),
 
             picker.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
-            picker.centerYAnchor.constraint(equalTo: quit.centerYAnchor),
-            picker.trailingAnchor.constraint(lessThanOrEqualTo: quit.leadingAnchor, constant: -8),
+            picker.topAnchor.constraint(equalTo: preview.bottomAnchor, constant: 7),
+            picker.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -10),
             picker.widthAnchor.constraint(lessThanOrEqualToConstant: 320),
-
-            quit.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
-            quit.topAnchor.constraint(equalTo: preview.bottomAnchor, constant: 7),
         ])
 
         view = root
