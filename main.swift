@@ -1,5 +1,25 @@
 import AppKit
 import AVFoundation
+import ServiceManagement
+
+// MARK: - Open at login
+
+/// The app's entry in System Settings → General → Login Items.
+enum LoginItem {
+    static var isOn: Bool { SMAppService.mainApp.status == .enabled }
+
+    /// True when the entry exists but has been switched off in System Settings.
+    static var needsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
+
+    static func set(_ on: Bool) throws {
+        let service = SMAppService.mainApp
+        if on {
+            if service.status != .enabled { try service.register() }
+        } else if service.status == .enabled || service.status == .requiresApproval {
+            try service.unregister()
+        }
+    }
+}
 
 // MARK: - Camera
 
@@ -151,6 +171,7 @@ final class CamViewController: NSViewController {
     let camera: CameraController
     private var preview: PreviewView!
     private let picker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let loginBox = NSButton(checkboxWithTitle: "Open at login", target: nil, action: nil)
     private let message = NSTextField(wrappingLabelWithString: "")
 
     init(camera: CameraController) {
@@ -181,6 +202,13 @@ final class CamViewController: NSViewController {
         picker.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(picker)
 
+        loginBox.controlSize = .small
+        loginBox.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        loginBox.target = self
+        loginBox.action = #selector(loginChanged)
+        loginBox.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(loginBox)
+
         NSLayoutConstraint.activate([
             preview.topAnchor.constraint(equalTo: root.topAnchor),
             preview.leadingAnchor.constraint(equalTo: root.leadingAnchor),
@@ -193,8 +221,11 @@ final class CamViewController: NSViewController {
 
             picker.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
             picker.topAnchor.constraint(equalTo: preview.bottomAnchor, constant: 7),
-            picker.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -10),
+            picker.trailingAnchor.constraint(lessThanOrEqualTo: loginBox.leadingAnchor, constant: -10),
             picker.widthAnchor.constraint(lessThanOrEqualToConstant: 320),
+
+            loginBox.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
+            loginBox.centerYAnchor.constraint(equalTo: picker.centerYAnchor),
         ])
 
         view = root
@@ -202,6 +233,8 @@ final class CamViewController: NSViewController {
 
     func begin() {
         message.isHidden = true
+        // Read again every time: the setting can also be changed in System Settings.
+        loginBox.state = LoginItem.isOn ? .on : .off
         reloadPicker(selecting: camera.currentID ?? CameraController.preferredDevice()?.uniqueID)
         camera.start { [weak self] in self?.handle($0) }
     }
@@ -212,6 +245,20 @@ final class CamViewController: NSViewController {
         guard let id = picker.selectedItem?.representedObject as? String else { return }
         message.isHidden = true
         camera.select(id: id) { [weak self] in self?.handle($0) }
+    }
+
+    @objc private func loginChanged() {
+        let on = loginBox.state == .on
+        message.isHidden = true
+        do {
+            try LoginItem.set(on)
+        } catch {
+            show("Couldn't change the login setting.\n\(error.localizedDescription)")
+        }
+        if on && LoginItem.needsApproval {
+            show("Allow camera-check in System Settings → General → Login Items.")
+        }
+        loginBox.state = LoginItem.isOn ? .on : .off
     }
 
     private func handle(_ result: CameraController.StartResult) {
@@ -298,6 +345,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         controller.end()
     }
+}
+
+// `camera-check --open-at-login on` (or `off`) changes the login setting, and `status` prints it.
+// Each exits without showing the app. install.sh and uninstall.sh use them.
+if let flag = CommandLine.arguments.firstIndex(of: "--open-at-login") {
+    let value = CommandLine.arguments.dropFirst(flag + 1).first
+    if value == "status" {
+        print(LoginItem.isOn ? "on" : LoginItem.needsApproval ? "off in System Settings" : "off")
+        exit(0)
+    }
+    guard value == "on" || value == "off" else {
+        FileHandle.standardError.write(Data("usage: camera-check --open-at-login on|off|status\n".utf8))
+        exit(64)
+    }
+    do {
+        try LoginItem.set(value == "on")
+    } catch {
+        FileHandle.standardError.write(Data("camera-check: \(error.localizedDescription)\n".utf8))
+        exit(1)
+    }
+    exit(0)
 }
 
 let app = NSApplication.shared
