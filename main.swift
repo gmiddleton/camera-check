@@ -171,6 +171,7 @@ final class CamViewController: NSViewController {
     let camera: CameraController
     private var preview: PreviewView!
     private let picker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let nextButton = NSButton()
     private let loginBox = NSButton(checkboxWithTitle: "Open at login", target: nil, action: nil)
     private let message = NSTextField(wrappingLabelWithString: "")
 
@@ -200,7 +201,20 @@ final class CamViewController: NSViewController {
         picker.action = #selector(pickerChanged)
         picker.setAccessibilityLabel("Camera")
         picker.translatesAutoresizingMaskIntoConstraints = false
+        // A long camera name is shortened rather than pushing the other controls out.
+        picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         root.addSubview(picker)
+
+        nextButton.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)
+        nextButton.imagePosition = .imageOnly
+        nextButton.bezelStyle = .rounded
+        nextButton.controlSize = .small
+        nextButton.toolTip = "Next camera"
+        nextButton.setAccessibilityLabel("Next camera")
+        nextButton.target = self
+        nextButton.action = #selector(nextCamera)
+        nextButton.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(nextButton)
 
         loginBox.controlSize = .small
         loginBox.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -221,8 +235,11 @@ final class CamViewController: NSViewController {
 
             picker.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
             picker.topAnchor.constraint(equalTo: preview.bottomAnchor, constant: 7),
-            picker.trailingAnchor.constraint(lessThanOrEqualTo: loginBox.leadingAnchor, constant: -10),
             picker.widthAnchor.constraint(lessThanOrEqualToConstant: 320),
+
+            nextButton.leadingAnchor.constraint(equalTo: picker.trailingAnchor, constant: 6),
+            nextButton.centerYAnchor.constraint(equalTo: picker.centerYAnchor),
+            nextButton.trailingAnchor.constraint(lessThanOrEqualTo: loginBox.leadingAnchor, constant: -10),
 
             loginBox.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
             loginBox.centerYAnchor.constraint(equalTo: picker.centerYAnchor),
@@ -245,6 +262,13 @@ final class CamViewController: NSViewController {
         guard let id = picker.selectedItem?.representedObject as? String else { return }
         message.isHidden = true
         camera.select(id: id) { [weak self] in self?.handle($0) }
+    }
+
+    /// Moves to the next camera in the list, going back to the first after the last.
+    @objc private func nextCamera() {
+        guard picker.numberOfItems > 1 else { return }
+        picker.selectItem(at: (picker.indexOfSelectedItem + 1) % picker.numberOfItems)
+        pickerChanged()
     }
 
     @objc private func loginChanged() {
@@ -295,6 +319,7 @@ final class CamViewController: NSViewController {
             picker.isEnabled = true
         }
         picker.menu = menu
+        nextButton.isEnabled = picker.isEnabled && menu.items.count > 1
         selectInPicker(id)
     }
 
