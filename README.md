@@ -4,6 +4,8 @@
 
 A tiny macOS menu bar app that shows a mirrored webcam preview, for checking how you look before a video meeting.
 
+<img src="docs/screenshot.png" width="560" alt="The camera-check preview open under its menu bar icon, with the camera picker and the Open at login checkbox below the picture. The person is an illustration.">
+
 - Click the webcam icon in the menu bar to open the preview.
 - Click anywhere else to close it. The camera only runs while the preview is open.
 - The image is mirrored, the way meeting apps show you to yourself.
@@ -65,6 +67,7 @@ To remove the app and its login item:
 - `build.sh`: compiles, bundles and signs the app.
 - `install.sh`: builds, installs to `/Applications`, and on a first install sets the app to open at login.
 - `uninstall.sh`: removes the installed app and its login item.
+- `docs/screenshot.png`: the picture at the top of this page.
 
 ## License
 
