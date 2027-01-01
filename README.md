@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/gmiddleton/camera-check/actions/workflows/build.yml/badge.svg)](https://github.com/gmiddleton/camera-check/actions/workflows/build.yml)
 
-A tiny macOS menu bar app that shows a mirrored webcam preview, for checking how you look before a video meeting.
+A tiny macOS menu bar app that shows what your camera sees.
 
 <img src="docs/screenshot.png" width="560" alt="The camera-check preview open under its menu bar icon, with the camera picker and the Open at login checkbox below the picture. The person is an illustration.">
 
